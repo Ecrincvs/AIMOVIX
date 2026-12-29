@@ -3,13 +3,14 @@ import Link from "next/link";
 import type { Search } from "@/components/Catalog";
 import { getMessages } from "@/i18n/server";
 import { choosePlan } from "@/lib/actions";
-import { currentUser } from "@/lib/auth";
+import { adultOnly, currentUser } from "@/lib/auth";
 import { setting } from "@/lib/settings";
 import { PLANS } from "@/lib/types";
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getMessages()).nav.plans });
 export default async function Plans({ searchParams }: { searchParams: Search }) {
   const [all, user, q] = await Promise.all([getMessages(), currentUser(), searchParams]);
+  adultOnly(user);
   const m = all.plans;
   if (setting("access") === "free") return (
     <div className="wrap page narrow"><h1>{m.freeTitle}</h1><p className="lead">{m.freeIntro}</p><p className="actions gap">{!user && <Link href="/kayit" className="btn blue">{m.freeCta}</Link>}<Link href="/diziler" className="btn ghost">{m.freeBrowse}</Link></p></div>

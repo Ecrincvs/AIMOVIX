@@ -101,6 +101,39 @@ CREATE TABLE reports(id INTEGER PRIMARY KEY, title_id INTEGER NOT NULL REFERENCE
 CREATE INDEX reports_open ON reports(status,title_id);
 CREATE TABLE seen(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, PRIMARY KEY(user_id,key));
 CREATE TABLE mailed(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, PRIMARY KEY(user_id,key));
+`, `
+ALTER TABLE tokens ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tokens ADD COLUMN link INTEGER NOT NULL DEFAULT 0;
+UPDATE tokens SET link=1;
+`, `
+CREATE TABLE profiles(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  color INTEGER NOT NULL DEFAULT 0, kids INTEGER NOT NULL DEFAULT 0, pin_hash TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX profiles_user ON profiles(user_id,id);
+-- her hesabın ilk profili ana profildir; silinemez ve çocuk profili yapılamaz
+INSERT INTO profiles(user_id,name) SELECT id,name FROM users ORDER BY id;
+CREATE TRIGGER user_profile AFTER INSERT ON users BEGIN INSERT INTO profiles(user_id,name) VALUES(NEW.id,NEW.name); END;
+ALTER TABLE sessions ADD COLUMN profile_id INTEGER REFERENCES profiles(id) ON DELETE SET NULL;
+CREATE TABLE watchlist2(profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(profile_id,title_id));
+INSERT INTO watchlist2 SELECT p.id,w.title_id,w.created_at FROM watchlist w JOIN profiles p ON p.user_id=w.user_id;
+DROP TABLE watchlist; ALTER TABLE watchlist2 RENAME TO watchlist;
+CREATE TABLE likes2(profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(profile_id,title_id));
+INSERT INTO likes2 SELECT p.id,w.title_id,w.created_at FROM likes w JOIN profiles p ON p.user_id=w.user_id;
+DROP TABLE likes; ALTER TABLE likes2 RENAME TO likes;
+CREATE TABLE progress2(profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+  episode_id INTEGER REFERENCES episodes(id) ON DELETE CASCADE, position REAL NOT NULL, duration REAL NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(profile_id,title_id));
+INSERT INTO progress2 SELECT p.id,w.title_id,w.episode_id,w.position,w.duration,w.updated_at FROM progress w JOIN profiles p ON p.user_id=w.user_id;
+DROP TABLE progress; ALTER TABLE progress2 RENAME TO progress;
+CREATE TABLE episode_progress(profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, episode_id INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
+  position REAL NOT NULL, duration REAL NOT NULL, PRIMARY KEY(profile_id,episode_id));
+INSERT INTO episode_progress SELECT profile_id,episode_id,position,duration FROM progress WHERE episode_id IS NOT NULL;
+ALTER TABLE episodes ADD COLUMN still TEXT;
+ALTER TABLE episodes ADD COLUMN still_auto INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE episodes ADD COLUMN intro_start REAL;
+ALTER TABLE episodes ADD COLUMN intro_end REAL;
+ALTER TABLE uploads ADD COLUMN framed INTEGER NOT NULL DEFAULT 0;
 `];
 
 const store = globalThis as unknown as { __aimovixDb?: DatabaseSync };

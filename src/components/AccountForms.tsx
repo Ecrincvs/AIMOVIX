@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useMessages } from "@/i18n/client";
-import { changePassword, confirmAge, deleteAccount, markSeen, report, requestReset, resendVerify, resetPassword, saveNews, stopNews, verifyEmail, type FormState } from "@/lib/actions";
+import { changePassword, confirmAge, deleteAccount, markSeen, report, requestReset, resendVerify, resetByCode, resetPassword, saveNews, stopNews, verifyEmail, type FormState } from "@/lib/actions";
 import { REASONS } from "@/lib/types";
 
 function Status({ s, ok }: { s: FormState; ok?: string }) {
@@ -12,15 +12,37 @@ function Status({ s, ok }: { s: FormState; ok?: string }) {
 const Password = ({ name, label, fresh }: { name: string; label: string; fresh?: boolean }) =>
   <label className="field"><span>{label}</span><input name={name} type="password" required minLength={fresh ? 8 : undefined} maxLength={200} autoComplete={fresh ? "new-password" : "current-password"} /></label>;
 
+const Code = () => {
+  const m = useMessages().auth;
+  return <label className="field"><span>{m.code}</span><input name="code" className="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required autoFocus /></label>;
+};
 export function ForgotForm() {
   const m = useMessages().auth;
-  const [s, act, busy] = useActionState(requestReset, {});
+  const [email, setEmail] = useState("");
+  const [s, ask, busy] = useActionState(requestReset, {});
+  const [r, save, saving] = useActionState(resetByCode, {});
+  const [again, setAgain] = useState(false);
+  if (s.ok && !again) return (
+    <form action={save} className="form"><h1>{m.newTitle}</h1><p className="dim" role="status">{m.sent(email)}</p><input type="hidden" name="email" value={email} />
+      <Code /><Password name="password" label={m.newPassword} fresh /><small>{m.passwordHint}</small><Status s={r} />
+      <button className="btn blue wide" disabled={saving}>{m.savePassword}</button><button type="button" className="link" onClick={() => setAgain(true)}>{m.newCode}</button></form>
+  );
   return (
-    <form action={act} className="form"><h1>{m.forgotTitle}</h1>
-      {s.ok ? <p role="status">{m.sent}</p> : <><p className="dim">{m.forgotText}</p>
-        <label className="field"><span>{m.email}</span><input name="email" type="email" autoComplete="email" required /></label><Status s={s} />
-        <button className="btn blue wide" disabled={busy}>{m.sendLink}</button></>}
-      <Link className="link" href="/giris">{m.login}</Link></form>
+    <form action={(f) => { setAgain(false); ask(f); }} className="form"><h1>{m.forgotTitle}</h1><p className="dim">{m.forgotText}</p>
+      <label className="field"><span>{m.email}</span><input name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><Status s={s} />
+      <button className="btn blue wide" disabled={busy}>{m.sendCode}</button><Link className="link" href="/giris">{m.login}</Link></form>
+  );
+}
+export function VerifyForm({ email, done, waiting, next }: { email: string; done: boolean; waiting: boolean; next: string }) {
+  const m = useMessages().auth;
+  const [s, act, busy] = useActionState(verifyEmail, {});
+  const [r, send, sending] = useActionState(resendVerify, {});
+  if (done) return <div className="form"><h1>{m.verifyTitle}</h1><p className="ok" role="status">{m.verified}</p><Link href={next} className="btn blue">{m.goOn}</Link></div>;
+  return (
+    <div className="form"><h1>{m.verifyTitle}</h1><p className="dim">{waiting ? m.verifySent(email) : m.verifyAsk(email)}</p>
+      {waiting && <form action={act} className="form"><Code /><Status s={s} /><button className="btn blue wide" disabled={busy}>{m.verifyCta}</button></form>}
+      <form action={send} className="form"><Status s={r} />{waiting ? <button className="link" disabled={sending}>{m.newCode}</button> : <button className="btn blue wide" disabled={sending}>{m.sendCode}</button>}</form>
+      <Link href={next} className="link">{m.later}</Link></div>
   );
 }
 export function ResetForm({ code, valid }: { code: string; valid: boolean }) {
@@ -30,17 +52,15 @@ export function ResetForm({ code, valid }: { code: string; valid: boolean }) {
   return <form action={act} className="form"><h1>{m.newTitle}</h1><input type="hidden" name="kod" value={code} /><Password name="password" label={m.newPassword} fresh /><small>{m.passwordHint}</small><Status s={s} /><button className="btn blue wide" disabled={busy}>{m.savePassword}</button></form>;
 }
 /** Bağlantıyı e-posta tarayıcıları da açabildiği için işlem ancak düğmeye basınca yapılır. */
-export function CodeForm({ code, mode }: { code: string; mode: "verify" | "stop" }) {
+export function StopForm({ code }: { code: string }) {
   const m = useMessages().auth;
-  const [s, act, busy] = useActionState(mode === "verify" ? verifyEmail : stopNews, {});
-  return <form action={act} className="form"><h1>{mode === "verify" ? m.verifyTitle : m.stopTitle}</h1><input type="hidden" name="kod" value={code} />
-    <Status s={s} ok={mode === "verify" ? m.verified : m.stopped} />
-    {s.ok ? <Link href="/" className="btn blue">AIMOVIX</Link> : <button className="btn blue wide" disabled={busy}>{mode === "verify" ? m.verifyCta : m.stopCta}</button>}</form>;
+  const [s, act, busy] = useActionState(stopNews, {});
+  return <form action={act} className="form"><h1>{m.stopTitle}</h1><input type="hidden" name="kod" value={code} /><Status s={s} ok={m.stopped} />
+    {s.ok ? <Link href="/" className="btn blue">AIMOVIX</Link> : <button className="btn blue wide" disabled={busy}>{m.stopCta}</button>}</form>;
 }
 export function VerifyNote() {
   const m = useMessages().profile;
-  const [s, act, busy] = useActionState(resendVerify, {});
-  return <form action={act} className="form"><p>{m.unverified}</p><Status s={s} ok={m.resent} />{!s.ok && <button className="btn ghost sm" disabled={busy}>{m.resend}</button>}</form>;
+  return <div><p>{m.unverified}</p><p className="actions"><Link href="/eposta-dogrula?devam=/profil" className="btn ghost sm">{m.resend}</Link></p></div>;
 }
 export function NewsToggle({ on }: { on: boolean }) {
   const m = useMessages().profile;

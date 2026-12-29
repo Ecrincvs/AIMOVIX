@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { HBars, sourceRows, TotalsList } from "@/components/Stats";
 import { ViewsChart } from "@/components/ViewsChart";
 import { getLocale, getMessages } from "@/i18n/server";
-import { currentUser } from "@/lib/auth";
+import { adultOnly, currentUser } from "@/lib/auth";
 import { episodesOf, ownTitle } from "@/lib/queries";
 import { byEpisode, dailyMinutes, reach, sources, totals } from "@/lib/watch";
 
@@ -12,6 +12,7 @@ export const generateMetadata = async (): Promise<Metadata> => ({ title: (await 
 export default async function TitleStats({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, all, locale, user] = await Promise.all([params, getMessages(), getLocale(), currentUser()]);
   if (!user) redirect("/giris?devam=/studyo");
+  adultOnly(user);
   const t = ownTitle(Number(id) || 0, user.id);
   if (!t) notFound();
   const m = all.studio;

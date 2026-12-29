@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
-import { CodeForm } from "@/components/AccountForms";
+import { redirect } from "next/navigation";
+import { VerifyForm } from "@/components/AccountForms";
 import type { Search } from "@/components/Catalog";
+import { getMessages } from "@/i18n/server";
+import { currentUser, safeNext } from "@/lib/auth";
+import { codeWaiting } from "@/lib/tokens";
 
-export const metadata: Metadata = { robots: { index: false }, referrer: "no-referrer" };
+export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getMessages()).auth.verifyTitle, robots: { index: false } });
 export default async function Page({ searchParams }: { searchParams: Search }) {
-  return <div className="wrap page auth"><CodeForm code={String((await searchParams).kod ?? "")} mode="verify" /></div>;
+  const user = await currentUser(), next = safeNext((await searchParams).devam);
+  if (!user) redirect("/giris?devam=/eposta-dogrula");
+  return <div className="wrap page auth"><VerifyForm email={user.email} done={!!user.verified} waiting={codeWaiting(user.id, "verify")} next={next} /></div>;
 }

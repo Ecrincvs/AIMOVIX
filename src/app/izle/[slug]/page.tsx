@@ -9,7 +9,7 @@ import { Player } from "@/components/Player";
 import { getMessages } from "@/i18n/server";
 import { focus } from "@/lib/focus";
 import { currentUser } from "@/lib/auth";
-import { episodesOf, gate, manages, progressOf, qualities, titleBySlug } from "@/lib/queries";
+import { DONE, episodeProgress, episodesOf, gate, manages, progressOf, qualities, titleBySlug } from "@/lib/queries";
 
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -22,7 +22,7 @@ export default async function Watch({ params, searchParams }: P) {
   if (!t) notFound();
   const trailer = q.fragman === "1" && !!t.trailer;
   const eps = t.kind === "film" ? [] : episodesOf(t.id, manages(user, t));
-  const pr = user ? progressOf(user.id, t.id) : undefined;
+  const pr = user ? progressOf(user.profile_id, t.id) : undefined;
   const wanted = Number(q.bolum) || pr?.episode_id;
   const at = trailer ? -1 : Math.max(0, eps.findIndex((e) => e.id === wanted));
   const ep = eps[at] ?? null;
@@ -50,9 +50,10 @@ export default async function Watch({ params, searchParams }: P) {
     );
   }
   const next = eps[at + 1];
-  const same = pr && !trailer && pr.episode_id === (ep?.id ?? null) && pr.position / pr.duration < 0.95;
+  const point = trailer || !user ? undefined : ep ? episodeProgress(user.profile_id, t.id).get(ep.id) : pr;
+  const intro = ep?.intro_end ? { start: ep.intro_start ?? 0, end: ep.intro_end } : null;
   return (
-    <Player key={src + (ep?.id ?? "")} src={src} poster={t.backdrop} title={t.title} slug={t.slug} episode={ep?.id ?? null} start={same ? pr.position : 0} back={back} track={!trailer} sources={trailer ? [] : qualities(src)} subtitle={trailer ? null : t.kind === "film" ? t.subtitle : ep?.subtitle ?? null} demo={src.startsWith("/clips/")}
+    <Player key={src + (ep?.id ?? "")} src={src} poster={t.backdrop} title={t.title} slug={t.slug} episode={ep?.id ?? null} start={point && point.position / point.duration < DONE ? point.position : 0} intro={intro} back={back} track={!trailer} sources={trailer ? [] : qualities(src)} subtitle={trailer ? null : t.kind === "film" ? t.subtitle : ep?.subtitle ?? null} demo={src.startsWith("/clips/")}
       sub={trailer ? m.watch.trailerLabel : ep ? `${m.title.episode(ep.number)}: ${ep.title}` : ""} next={ep && next ? `/izle/${t.slug}?bolum=${next.id}` : null} />
   );
 }

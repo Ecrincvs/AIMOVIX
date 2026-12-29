@@ -15,7 +15,7 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 
 /** Dosyayı ham gövde olarak alır ve belleğe toplamadan diske yazar. */
 export async function POST(req: Request) {
-  const user = await currentUser();
+  const signed = await currentUser(), user = signed?.kids ? null : signed;
   if (!user || !creatorOfUser(user.id)) return fail("session", 401);
   if (mailOn() && !user.verified) return fail("verify", 403);
   const tur = new URL(req.url).searchParams.get("tur");

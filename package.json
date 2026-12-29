@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "eposta": "node --env-file-if-exists=.env.local scripts/eposta.mjs",
     "sifre": "node scripts/sifre.mjs",
     "yonetici": "node scripts/yonetici.mjs"
   },

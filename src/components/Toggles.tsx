@@ -29,5 +29,5 @@ export function LikeButton({ id, on }: { id: number; on: boolean }) {
 export function FollowButton({ id, on, name }: { id: number; on: boolean; name: string }) {
   const m = useMessages().creators;
   const [s, go] = useToggle(on, toggleFollow, id);
-  return <button type="button" className={`btn sm ${s ? "ghost" : "solid"}`} aria-pressed={s} aria-label={`${m.follow}: ${name}`} onClick={go}>{s ? m.following : m.follow}</button>;
+  return <button type="button" className={`btn sm follow ${s ? "ghost" : "solid"}`} aria-pressed={s} aria-label={`${m.follow}: ${name}`} onClick={go}>{s ? m.following : m.follow}</button>;
 }

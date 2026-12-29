@@ -37,16 +37,34 @@ const exec = (cmd: string, args: string[]) => new Promise<string | null>((ok) =>
   if (p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch { /* öncelik düşürülemese de iş sürer */ }
 });
 let ffmpeg: boolean | undefined;
+const hasFfmpeg = async () => (ffmpeg ??= (await exec("ffprobe", ["-version"])) !== null && (await exec("ffmpeg", ["-version"])) !== null);
+// Yüklenen dosya yalnızca bildirilen kapsayıcı olarak ve yalnızca diskten okunur.
+const inputOf = (u: { file: string; mime: string }) => ["-protocol_whitelist", "file", "-f", u.mime === "video/mp4" ? "mov" : "matroska", "-i", path.join(UPLOAD_DIR, u.file)];
+/** Görseli olmayan bölümlere videodan bir kare alır. Her video bir kez denenir. */
+async function stills() {
+  if (!(await hasFfmpeg())) return;
+  for (;;) {
+    const u = get<{ file: string; mime: string; user_id: number }>("SELECT file,mime,user_id FROM uploads u WHERE media='video' AND framed=0 AND EXISTS(SELECT 1 FROM episodes e WHERE e.video='/medya/'||u.file AND e.still IS NULL) LIMIT 1");
+    if (!u || (await freeBytes()) < GB) return;
+    const length = Number((await exec("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", ...inputOf(u)]))?.trim()) || 0;
+    const file = `${randomUUID()}.jpg`, full = path.join(UPLOAD_DIR, file);
+    const done = await exec("ffmpeg", ["-v", "error", "-y", "-ss", String(length * 0.3), ...inputOf(u), "-frames:v", "1", "-vf", "scale='min(960,iw)':-2", "-q:v", "4", "-f", "image2", "-update", "1", full]);
+    const size = done === null ? 0 : await stat(full).then((s) => s.size, () => 0);
+    run("UPDATE uploads SET framed=1 WHERE file=?", u.file);
+    if (!size) { await unlink(full).catch(() => {}); continue; }
+    run("INSERT INTO uploads(file,user_id,media,mime,size) SELECT ?,id,'image','image/jpeg',? FROM users WHERE id=?", file, size, u.user_id);
+    run("UPDATE episodes SET still=?,still_auto=1 WHERE video=? AND still IS NULL", `/medya/${file}`, `/medya/${u.file}`);
+    await removeUpload(get("SELECT 1 x FROM episodes WHERE still=?", `/medya/${file}`) ? null : `/medya/${file}`);
+  }
+}
 /** Yayındaki videoların 720p ve 480p kopyalarını tek tek, düşük öncelikle hazırlar. ffmpeg yoksa video özgün hâliyle oynar. */
 async function transcode() {
-  ffmpeg ??= (await exec("ffprobe", ["-version"])) !== null && (await exec("ffmpeg", ["-version"])) !== null;
-  if (!ffmpeg) return;
+  if (!(await hasFfmpeg())) return;
   for (;;) {
     const u = get<{ file: string; mime: string; size: number }>(`SELECT file,mime,size FROM uploads u WHERE media='video' AND height IS NULL
       AND (EXISTS(SELECT 1 FROM titles t WHERE t.video='/medya/'||u.file) OR EXISTS(SELECT 1 FROM episodes e WHERE e.video='/medya/'||u.file)) LIMIT 1`);
     if (!u || (await freeBytes()) < u.size + 2 * GB) return;
-    // Yüklenen dosya yalnızca bildirilen kapsayıcı olarak ve yalnızca diskten okunur.
-    const src = path.join(UPLOAD_DIR, u.file), input = ["-protocol_whitelist", "file", "-f", u.mime === "video/mp4" ? "mov" : "matroska", "-i", src];
+    const input = inputOf(u);
     const h = Number((await exec("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", ...input]))?.trim().split(/\s/)[0]) || 0;
     for (const to of [720, 480].filter((x) => x < h)) {
       const file = `${randomUUID()}.mp4`, full = path.join(UPLOAD_DIR, file), part = `${full}.part`;
@@ -88,6 +106,7 @@ export function startHousekeeping() {
   };
   every(36e5, 5000, "yedek", backup);
   every(36e5, 30000, "kullanılmayan dosyalar", orphans);
+  every(3e4, 6000, "bölüm görselleri", stills);
   every(3e4, 10000, "video kopyaları", transcode);
   every(9e5, 60000, "bildirim e-postaları", news);
 }

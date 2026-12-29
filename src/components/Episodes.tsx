@@ -2,6 +2,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/i18n/client";
 import { deleteEpisode, saveEpisode } from "@/lib/actions";
+import { showClock } from "@/lib/text";
 import type { Episode } from "@/lib/types";
 import { Icon } from "./Icon";
 import { Upload } from "./Upload";
@@ -25,8 +26,12 @@ function EpisodeForm({ id, ep, season, number, minutes, onDone, onCancel }: Form
         <label className="field"><span>{m.number}</span><input name="number" type="number" min={1} max={1000} defaultValue={number} required /></label>
         <label className="field"><span>{f.duration}</span><input name="duration_min" type="number" min={1} max={1000} defaultValue={minutes} required /></label>
       </div>
+      <label className="field"><span>{m.synopsis}</span><textarea name="synopsis" rows={2} maxLength={400} defaultValue={ep?.synopsis} /></label>
       <Upload name="video" media="video" label={m.video} hint={f.videoHint} initial={ep?.video ?? ""} onBusy={onBusy} />
       <Upload name="subtitle" media="text" label={f.subtitle} hint={f.subtitleHint} initial={ep?.subtitle ?? ""} onBusy={onBusy} />
+      <input type="hidden" name="still_was" value={ep?.still ?? ""} />
+      <Upload name="still" media="image" ratio="16/9" label={m.still} hint={m.stillHint} initial={ep?.still ?? ""} onBusy={onBusy} />
+      <div className="field"><span>{m.intro}</span><div className="cols"><label className="field"><small>{m.introStart}</small><input name="intro_start" placeholder="0:00" defaultValue={showClock(ep?.intro_start)} maxLength={8} inputMode="text" /></label><label className="field"><small>{m.introEnd}</small><input name="intro_end" placeholder="1:05" defaultValue={showClock(ep?.intro_end)} maxLength={8} inputMode="text" /></label></div><small>{m.introHint}</small></div>
       {s.error && <p className="err" role="alert">{all.errors[s.error]}</p>}
       <div className="actions"><button className="btn solid" disabled={pending || busy > 0}>{ep ? m.save : m.add}</button>{onCancel && <button type="button" className="btn text" onClick={onCancel}>{m.cancel}</button>}</div>
     </form>

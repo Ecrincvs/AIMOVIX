@@ -28,10 +28,10 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const [locale, m, user] = await Promise.all([getLocale(), getMessages(), currentUser()]);
   return (
     <html lang={locale} className={[display, text, thin, serif, cond].map((f) => f.variable).join(" ")}>
-      <body>
+      <body className={user?.kids ? "kids" : undefined}>
         <a href="#icerik" className="skip">{m.skip}</a>
         <LocaleProvider locale={locale}>
-          <Header user={user && { name: user.name, admin: !!user.admin, unread: notices(user.id).filter((n) => n.unread).length }} showPlans={setting("access") === "plans"} />
+          <Header user={user && { name: user.profile, color: user.color, kids: !!user.kids, admin: !!user.admin, unread: user.kids ? 0 : notices(user.id).filter((n) => n.unread).length }} showPlans={setting("access") === "plans"} />
           <main id="icerik" tabIndex={-1}>{children}</main>
           <Footer />
           <SourceTracker />

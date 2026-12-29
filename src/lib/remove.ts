@@ -6,11 +6,11 @@ import { removeUpload } from "./uploads";
 
 /** İzlenmiş yapımın ölçüm kaydı saklanır; dosyaları ve sayfası yine kaldırılır. */
 export async function removeTitle(t: Pick<Title, "id" | "cover" | "backdrop" | "trailer" | "video" | "subtitle">) {
-  const files = [t.cover, t.backdrop, t.trailer, t.video, t.subtitle, ...all<{ video: string | null; subtitle: string | null }>("SELECT video,subtitle FROM episodes WHERE title_id=?", t.id).flatMap((e) => [e.video, e.subtitle])];
+  const files = [t.cover, t.backdrop, t.trailer, t.video, t.subtitle, ...all<{ video: string | null; subtitle: string | null; still: string | null }>("SELECT video,subtitle,still FROM episodes WHERE title_id=?", t.id).flatMap((e) => [e.video, e.subtitle, e.still])];
   tx(() => {
     if (get("SELECT 1 x FROM watch_sessions WHERE title_id=?", t.id)) {
       run("UPDATE titles SET archived_at=datetime('now'),status='draft',featured=0,cover=NULL,backdrop=NULL,trailer=NULL,video=NULL,subtitle=NULL WHERE id=?", t.id);
-      run("UPDATE episodes SET video=NULL,subtitle=NULL WHERE title_id=?", t.id);
+      run("UPDATE episodes SET video=NULL,subtitle=NULL,still=NULL WHERE title_id=?", t.id);
     } else run("DELETE FROM titles WHERE id=?", t.id);
   });
   for (const x of files) await removeUpload(x);

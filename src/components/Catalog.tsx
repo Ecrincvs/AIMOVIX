@@ -11,12 +11,12 @@ export type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export async function Catalog({ kind, search }: { kind: Kind; search: Search }) {
   const [m, user, q] = await Promise.all([getMessages(), currentUser(), search]);
-  const genres = genresOf(kind);
+  const genres = genresOf(user?.kids, kind);
   const genre = genres.find((g) => g === q.tur);
   const sort = SORTS.find((s) => s === q.sirala) ?? "yeni";
-  const total = countTitles({ kind, genre }), page = pageOf(q.sayfa, total);
-  const items = listTitles({ kind, genre, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
-  const saved = listIds(user?.id);
+  const total = countTitles({ kids: user?.kids, kind, genre }), page = pageOf(q.sayfa, total);
+  const items = listTitles({ kids: user?.kids, kind, genre, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
+  const saved = listIds(user?.profile_id);
   const url = (g: string | undefined, s: Sort, n = 1) => {
     const p = new URLSearchParams({ ...(g && { tur: g }), ...(s !== "yeni" && { sirala: s }), ...(n > 1 && { sayfa: String(n) }) }).toString();
     return kindPath[kind] + (p ? `?${p}` : "");

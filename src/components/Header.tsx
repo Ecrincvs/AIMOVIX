@@ -4,10 +4,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMessages } from "@/i18n/client";
 import { logout } from "@/lib/actions";
+import { COLORS } from "@/lib/types";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { initial } from "./Profiles";
 
-export function Header({ user, showPlans }: { user: { name: string; admin: boolean; unread: number } | null; showPlans: boolean }) {
+export function Header({ user, showPlans }: { user: { name: string; color: number; kids: boolean; admin: boolean; unread: number } | null; showPlans: boolean }) {
   const m = useMessages().nav;
   const path = usePathname();
   const router = useRouter();
@@ -43,7 +45,7 @@ export function Header({ user, showPlans }: { user: { name: string; admin: boole
   const links = [["/", m.home], ["/diziler", m.series], ["/filmler", m.films], ["/mini-diziler", m.minis], ["/ureticiler", m.creators]] as const;
   const nav = links.map(([h, l]) => <Link key={h} href={h} aria-current={path === h ? "page" : undefined}>{l}</Link>);
   const accountLinks = <>
-    <Link href="/profil">{m.profile}</Link><Link href="/studyo">{m.studio}</Link>{showPlans && <Link href="/abonelik">{m.plans}</Link>}{user?.admin && <Link href="/yonetim">{m.admin}</Link>}
+    <Link href="/profil">{m.profile}</Link><Link href="/profiller">{m.switch}</Link>{!user?.kids && <Link href="/studyo">{m.studio}</Link>}{showPlans && !user?.kids && <Link href="/abonelik">{m.plans}</Link>}{user?.admin && <Link href="/yonetim">{m.admin}</Link>}
     <form action={logout}><button>{m.logout}</button></form>
   </>;
   return (
@@ -60,10 +62,10 @@ export function Header({ user, showPlans }: { user: { name: string; admin: boole
           <input name="q" type="search" placeholder={m.searchPlaceholder} aria-label={m.searchPlaceholder} autoComplete="off" />
         </form>
         <Link href="/ara" className="round only-small" aria-label={m.search}><Icon name="search" /></Link>
-        {user && <Link href="/bildirimler" className="round bell" aria-label={user.unread ? m.noticesNew(user.unread) : m.notices}><Icon name="bell" />{user.unread > 0 && <b aria-hidden="true">{user.unread > 9 ? "9+" : user.unread}</b>}</Link>}
+        {user && !user.kids && <Link href="/bildirimler" className="round bell" aria-label={user.unread ? m.noticesNew(user.unread) : m.notices}><Icon name="bell" />{user.unread > 0 && <b aria-hidden="true">{user.unread > 9 ? "9+" : user.unread}</b>}</Link>}
         {user ? (
           <div className="account" ref={accBox}>
-            <button type="button" className="avatar" aria-expanded={account} aria-label={m.account} onClick={() => setAccount(!account)}>{user.name[0].toLocaleUpperCase("tr")}</button>
+            <button type="button" className="avatar" style={{ background: COLORS[user.color] }} aria-expanded={account} aria-label={m.account} onClick={() => setAccount(!account)}>{initial(user.name)}</button>
             {account && <div className="menu"><p>{user.name}</p>{accountLinks}</div>}
           </div>
         ) : <Link href="/giris" className="btn blue sm login">{m.login}</Link>}

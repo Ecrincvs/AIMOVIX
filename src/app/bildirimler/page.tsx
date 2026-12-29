@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { MarkSeen } from "@/components/AccountForms";
 import { fmtDate } from "@/components/Cards";
 import { getMessages } from "@/i18n/server";
-import { currentUser } from "@/lib/auth";
+import { adultOnly, currentUser } from "@/lib/auth";
 import { focus } from "@/lib/focus";
 import { notices } from "@/lib/queries";
 
@@ -13,6 +13,7 @@ export const generateMetadata = async (): Promise<Metadata> => ({ title: (await 
 export default async function Notices() {
   const [m, user] = await Promise.all([getMessages(), currentUser()]);
   if (!user) redirect("/giris?devam=/bildirimler");
+  adultOnly(user);
   const items = await Promise.all(notices(user.id).map(async (n) => ({ n, date: await fmtDate(n.at) })));
   return (
     <div className="wrap page">

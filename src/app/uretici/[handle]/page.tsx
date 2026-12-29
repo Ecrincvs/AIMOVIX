@@ -17,10 +17,10 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 export default async function CreatorPage({ params }: P) {
   const [{ handle }, m, user] = await Promise.all([params, getMessages(), currentUser()]);
-  const c = creatorByHandle(handle);
+  const c = creatorByHandle(handle, user?.kids);
   if (!c) notFound();
-  const works = listTitles({ creator: c.id, limit: 500 });
-  const saved = listIds(user?.id);
+  const works = listTitles({ kids: user?.kids, creator: c.id, limit: 500 });
+  const saved = listIds(user?.profile_id);
   const bg = works.find((w) => w.backdrop);
   return (
     <>

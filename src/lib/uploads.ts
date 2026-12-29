@@ -25,7 +25,7 @@ export async function removeUpload(url: string | null) {
   if (!url?.startsWith("/medya/")) return;
   const file = url.slice(7);
   if (!get("SELECT 1 x FROM uploads WHERE file=?", file)) return;
-  if (get("SELECT 1 x FROM titles WHERE ? IN (cover,backdrop,trailer,video,subtitle) UNION SELECT 1 FROM episodes WHERE ? IN (video,subtitle)", url, url)) return;
+  if (get("SELECT 1 x FROM titles WHERE ? IN (cover,backdrop,trailer,video,subtitle) UNION SELECT 1 FROM episodes WHERE ? IN (video,subtitle,still)", url, url)) return;
   const copies = all<{ file: string }>("SELECT file FROM renditions WHERE source=?", file);
   run("DELETE FROM uploads WHERE file=?", file);
   for (const f of [file, ...copies.map((c) => c.file)]) await unlink(path.join(UPLOAD_DIR, f)).catch(() => {});

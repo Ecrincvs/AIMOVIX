@@ -18,7 +18,8 @@ npm run build && npm start
 |---|---|
 | `AIMOVIX_DATA_DIR` | Veri klasörünün yeri |
 | `AIMOVIX_URL` | Yayındaki adres, örn. `https://ornek.com`. Boşken site arama motorlarına kapalıdır |
-| `AIMOVIX_SMTP_URL`, `AIMOVIX_MAIL_FROM` | E-posta sunucusu ve gönderen, örn. `smtps://kullanici:sifre@sunucu` ve `AIMOVIX <bilgi@ornek.com>`. Boşken doğrulama istenmez, şifre bağlantısı gönderilemez |
+| `AIMOVIX_MAIL_USER`, `AIMOVIX_MAIL_PASS` | Gmail adresi ve uygulama şifresi; `.env.local` içine yazılır. Boşken doğrulama istenmez, şifre kodu gönderilemez. Deneme: `npm run eposta -- adres@ornek.com` |
+| `AIMOVIX_MAIL_HOST`, `AIMOVIX_MAIL_FROM` | Gmail dışında bir hizmet için, örn. `smtp.resend.com` ve `AIMOVIX <bilgi@ornek.com>` |
 | `AIMOVIX_TRUST_PROXY=1` | Site güvenilir bir vekil sunucunun arkasındaysa ziyaretçi adresini ondan okur (şüpheli izlenme denetimi) |
 | `AIMOVIX_HTTP=1` | `npm start` ile HTTPS olmadan oturum açabilmek için (yalnızca yerel deneme) |
 
@@ -42,8 +43,14 @@ Siteden hesap açın, sonra `npm run yonetici -- eposta@ornek.com` çalıştır�
 
 Ödeme ve üreticiye para aktarma, CDN ve plan başına ekran sınırı henüz yoktur.
 
+## Profiller
+
+Her hesapta en çok 5 profil vardır; ilk profil ana profildir. Liste, beğeni ve geçmiş profile, takip hesaba bağlıdır. Çocuk profili yalnızca `Genel` ve `7+` yapımları görür; bu sınır sorgularda uygulanır (`src/lib/queries.ts`, `kids`).
+
+Yardım sayfasının metni `src/i18n/yardim.tr.ts` içindedir.
+
 ## Arka plan işleri
 
-`src/lib/housekeeping.ts`: günlük veritabanı yedeği (`data/yedekler`, 7 gün; videolar dahil değil), kullanılmayan yeni yüklemelerin silinmesi, 720p ve 480p kopyalar (sunucuda `ffmpeg` gerekir) ve yeni yapım e-postaları.
+`src/lib/housekeeping.ts`: günlük veritabanı yedeği (`data/yedekler`, 7 gün; videolar dahil değil), kullanılmayan yeni yüklemelerin silinmesi, 720p ve 480p kopyalar (sunucuda `ffmpeg` gerekir), görseli olmayan bölümlere videodan alınan kare ve yeni yapım e-postaları.
 
 Yasal metin taslakları `src/i18n/yasal.tr.ts` içindedir; yayından önce avukat kontrolü gerekir.

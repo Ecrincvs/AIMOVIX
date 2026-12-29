@@ -7,13 +7,14 @@ import { dailyMinutes, programOf, programOpen, secondsByTitle, sources, totals }
 import { CreatorForm, InterestButton } from "@/components/SimpleForms";
 import { ViewsChart } from "@/components/ViewsChart";
 import { getLocale, getMessages } from "@/i18n/server";
-import { currentUser } from "@/lib/auth";
+import { adultOnly, currentUser } from "@/lib/auth";
 import { creatorOfUser, ownTitles } from "@/lib/queries";
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getMessages()).studio.title });
 export default async function Studio() {
   const [all, locale, user] = await Promise.all([getMessages(), getLocale(), currentUser()]);
   if (!user) redirect("/giris?devam=/studyo");
+  adultOnly(user);
   const m = all.studio;
   const me = creatorOfUser(user.id);
   if (!me) return <div className="wrap page narrow"><h1>{m.becomeTitle}</h1><p className="lead">{m.becomeText}</p><CreatorForm /></div>;

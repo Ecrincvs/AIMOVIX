@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ file: st
 
   if (up.media !== "image") {
     const user = await currentUser();
-    if (user?.id !== up.user_id) {
+    if (user?.id !== up.user_id || user.kids) {
       const url = `/medya/${source}`;
       const ep = get<Episode>("SELECT * FROM episodes WHERE ? IN (video,subtitle)", url) ?? null;
       const row = get<{ slug: string }>("SELECT slug FROM titles WHERE id=? OR ? IN (trailer,video,subtitle)", ep?.title_id ?? -1, url);

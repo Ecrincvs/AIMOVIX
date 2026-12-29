@@ -26,7 +26,7 @@ export function startWatch(req: Request, user: User | null, guest: string, t: Ti
   const id = randomUUID();
   run("INSERT INTO watch_sessions(id,title_id,episode_id,viewer,user_id,ip_hash,source,started_at,last_at,status) VALUES(?,?,?,?,?,?,?,?,?,?)",
     id, t.id, ep?.id ?? 0, viewer, user?.id ?? null, ip, /^[a-z0-9.-]{1,40}$/.test(source) ? source : "dogrudan", now, now,
-    user?.creator_id === t.creator_id ? "own" : "ok");
+    user?.owner_id === t.creator_id ? "own" : "ok");
   return id;
 }
 
@@ -48,9 +48,10 @@ export function beat(id: string, user: User | null, guest: string, pos: number, 
       now, total, Math.min(pos, dur), dur, played > elapsed + 5 ? 1 : 0, id);
     if (add > 0) run("INSERT INTO viewer_clock(viewer,until) VALUES(?,?) ON CONFLICT(viewer) DO UPDATE SET until=excluded.until", s.viewer, now);
     if (user) {
-      run(`INSERT INTO progress(user_id,title_id,episode_id,position,duration) VALUES(?,?,?,?,?)
-        ON CONFLICT(user_id,title_id) DO UPDATE SET episode_id=excluded.episode_id,position=excluded.position,duration=excluded.duration,updated_at=datetime('now')`,
-        user.id, s.title_id, s.episode_id || null, Math.min(pos, dur), dur);
+      run(`INSERT INTO progress(profile_id,title_id,episode_id,position,duration) VALUES(?,?,?,?,?)
+        ON CONFLICT(profile_id,title_id) DO UPDATE SET episode_id=excluded.episode_id,position=excluded.position,duration=excluded.duration,updated_at=datetime('now')`,
+        user.profile_id, s.title_id, s.episode_id || null, Math.min(pos, dur), dur);
+      if (s.episode_id) run("INSERT INTO episode_progress(profile_id,episode_id,position,duration) VALUES(?,?,?,?) ON CONFLICT DO UPDATE SET position=excluded.position,duration=excluded.duration", user.profile_id, s.episode_id, Math.min(pos, dur), dur);
     }
     if (s.status === "ok" && total >= Math.min(settingNumber("view_seconds"), dur * 0.8))
       run("INSERT INTO views(title_id,episode_id,viewer) VALUES(?,?,?) ON CONFLICT DO NOTHING", s.title_id, s.episode_id, s.viewer);

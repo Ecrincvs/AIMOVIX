@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { get, run } from "./db";
 import type { User } from "./types";
@@ -45,9 +46,20 @@ export const currentUser = cache(async (): Promise<User | null> => {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
   return get<User>(
-    `SELECT u.id,u.name,u.email,u.plan,c.id creator_id,c.handle creator_handle,EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='admin') admin,u.email_verified_at IS NOT NULL verified,u.mail_news FROM sessions s
-     JOIN users u ON u.id=s.user_id LEFT JOIN creators c ON c.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?`, sha(t), Date.now()) ?? null;
+    `SELECT u.id,u.name,u.email,u.plan,iif(p.kids,NULL,c.id) creator_id,iif(p.kids,NULL,c.handle) creator_handle,c.id owner_id,
+     (p.kids=0 AND EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='admin')) admin,u.email_verified_at IS NOT NULL verified,u.mail_news,
+     p.id profile_id,p.name profile,p.color,p.kids,(SELECT count(*) FROM profiles x WHERE x.user_id=u.id) profiles FROM sessions s
+     JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id AND p.id=coalesce(s.profile_id,(SELECT min(id) FROM profiles x WHERE x.user_id=u.id)) LEFT JOIN creators c ON c.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?`, sha(t), Date.now()) ?? null;
 });
+
+/** Bu cihazdaki oturumu seçilen profile geçirir. */
+export async function switchProfile(id: number) {
+  run("UPDATE sessions SET profile_id=? WHERE token_hash=?", id, sha((await cookies()).get(COOKIE)?.value ?? ""));
+}
+/** Hesap, stüdyo ve abonelik sayfaları çocuk profiline kapalıdır. */
+export function adultOnly(user: User | null) {
+  if (user?.kids) redirect("/profiller");
+}
 
 /** Yalnızca site içi yollara dönülür; "//baska-site" gibi adresler reddedilir. */
 export const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : "/");
