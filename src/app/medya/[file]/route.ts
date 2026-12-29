@@ -3,27 +3,31 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { currentUser } from "@/lib/auth";
 import { get, UPLOAD_DIR } from "@/lib/db";
-import { gate, titleBySlug } from "@/lib/queries";
+import { gate, manages, titleBySlug } from "@/lib/queries";
 import type { Episode } from "@/lib/types";
 
 export async function GET(req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  const up = get<{ user_id: number; media: string; mime: string; size: number }>("SELECT * FROM uploads WHERE file=?", file);
+  const copy = get<{ source: string; size: number }>("SELECT source,size FROM renditions WHERE file=?", file);
+  const source = copy?.source ?? file;
+  const up = get<{ user_id: number; media: string; mime: string; size: number }>("SELECT * FROM uploads WHERE file=?", source);
   if (!up) return new Response(null, { status: 404 });
 
-  if (up.media === "video") {
+  if (copy) { up.size = copy.size; up.mime = "video/mp4"; }
+
+  if (up.media !== "image") {
     const user = await currentUser();
     if (user?.id !== up.user_id) {
-      const url = `/medya/${file}`;
-      const ep = get<Episode>("SELECT * FROM episodes WHERE video=?", url) ?? null;
-      const row = get<{ slug: string }>("SELECT slug FROM titles WHERE id=? OR trailer=? OR video=?", ep?.title_id ?? -1, url, url);
+      const url = `/medya/${source}`;
+      const ep = get<Episode>("SELECT * FROM episodes WHERE ? IN (video,subtitle)", url) ?? null;
+      const row = get<{ slug: string }>("SELECT slug FROM titles WHERE id=? OR ? IN (trailer,video,subtitle)", ep?.title_id ?? -1, url);
       const title = row && titleBySlug(row.slug, user);
-      if (!title) return new Response(null, { status: 404 });
+      if (!title || (ep && ep.review !== "ok" && !manages(user, title))) return new Response(null, { status: 404 });
       if (gate(user, title, ep, title.trailer === url) !== "ok") return new Response(null, { status: 403 });
     }
   }
   const headers: Record<string, string> = {
-    "Content-Type": up.mime, "Accept-Ranges": "bytes",
+    "Content-Type": up.media === "text" ? "text/vtt; charset=utf-8" : up.mime, "Accept-Ranges": "bytes",
     "Cache-Control": up.media === "image" ? "public, max-age=31536000, immutable" : "private, max-age=3600",
   };
   let start = 0, end = up.size - 1, status = 200;

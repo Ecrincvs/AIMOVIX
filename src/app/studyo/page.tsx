@@ -20,7 +20,7 @@ export default async function Studio() {
   const works = ownTitles(user.id), days = dailyMinutes(user.id), sum = totals(user.id), time = secondsByTitle(user.id);
   const from = await sourceRows(sources(user.id)), program = programOf(me.id);
   const today = new Date().toLocaleDateString("sv");
-  const rows = await Promise.all(works.map(async (t) => ({ t, date: await fmtDate(t.publish_at, true), state: t.status === "draft" ? "draft" as const : t.publish_at > today ? "scheduled" as const : "live" as const })));
+  const rows = await Promise.all(works.map(async (t) => ({ t, date: await fmtDate(t.publish_at, true), state: t.review === "blocked" ? "blocked" as const : t.status === "draft" ? "draft" as const : t.review === "pending" ? "pending" as const : t.publish_at > today ? "scheduled" as const : "live" as const })));
   return (
     <div className="wrap page studio">
       <div className="page-head"><div><h1>{me.name}</h1><p className="links"><Link className="link" href={`/uretici/${me.handle}`}>{m.publicProfile}</Link><Link className="link" href="/studyo/profil">{all.creators.edit}</Link></p></div><Link href="/studyo/yeni" className="btn blue">{m.newTitle}</Link></div>

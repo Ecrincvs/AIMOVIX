@@ -16,7 +16,7 @@ export default async function TitleStats({ params }: { params: Promise<{ id: str
   if (!t) notFound();
   const m = all.studio;
   const sum = totals(user.id, t.id), days = dailyMinutes(user.id, t.id), at = reach(user.id, t.id), from = await sourceRows(sources(user.id, t.id));
-  const eps = t.kind === "film" ? [] : episodesOf(t.id), per = byEpisode(user.id, t.id);
+  const eps = t.kind === "film" ? [] : episodesOf(t.id, true), per = byEpisode(user.id, t.id);
   return (
     <div className="wrap page studio">
       <h1>{t.title}</h1>

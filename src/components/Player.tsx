@@ -8,13 +8,13 @@ import { Icon } from "./Icon";
 
 const JSON_TYPE = { "Content-Type": "application/json" };
 
-type Props = { src: string; poster: string | null; title: string; sub: string; slug: string; episode: number | null; start: number; next: string | null; back: string; track: boolean; demo: boolean };
+type Props = { src: string; poster: string | null; title: string; sub: string; slug: string; episode: number | null; start: number; next: string | null; back: string; track: boolean; demo: boolean; sources: { height: number; src: string }[]; subtitle: string | null };
 const clock = (s: number) => {
   const t = Math.max(0, Math.floor(s || 0)), h = Math.floor(t / 3600), p = (n: number) => String(n).padStart(2, "0");
   return h ? `${h}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : `${Math.floor(t / 60)}:${p(t % 60)}`;
 };
 
-export function Player({ src, poster, title, sub, slug, episode, start, next, back, track, demo }: Props) {
+export function Player({ src, poster, title, sub, slug, episode, start, next, back, track, demo, sources, subtitle }: Props) {
   const m = useMessages().watch;
   const router = useRouter();
   const v = useRef<HTMLVideoElement>(null);
@@ -28,6 +28,14 @@ export function Player({ src, poster, title, sub, slug, episode, start, next, ba
   const [idle, setIdle] = useState(false);
   const [ended, setEnded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [level, setLevel] = useState<number | null>(null);
+  const [auto, setAuto] = useState(0);
+  const [subs, setSubs] = useState(true);
+  const [left, setLeft] = useState<number | null>(null);
+  const stalls = useRef<number[]>([]);
+  const keep = useRef<{ time: number; play: boolean } | null>(null);
+  const at = level ?? auto;
+  const current = sources[at]?.src ?? src;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const sent = useRef(0);
   const played = useRef(0);
@@ -60,13 +68,26 @@ export function Player({ src, poster, title, sub, slug, episode, start, next, ba
     const el = v.current!;
     if (!(el.duration > 0)) return;
     el.currentTime = Math.min(Math.max(0, t), el.duration);
-    setTime(el.currentTime); setEnded(false);
+    setTime(el.currentTime); setEnded(false); setLeft(null);
   }, []);
   const fullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else if (box.current?.requestFullscreen) void box.current.requestFullscreen();
+    // Bölüm değişince tam ekran kapanmasın diye oynatıcı değil sayfa büyütülür.
+    else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen();
     else (v.current as unknown as { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.();
   }, []);
+  /** Kaliteyi değiştirir, izlenen yeri ve oynatma durumunu korur. */
+  const swap = useCallback((change: () => void) => {
+    const el = v.current!;
+    keep.current ??= { time: el.currentTime, play: !el.paused };
+    change();
+  }, []);
+  const stalled = () => {
+    const el = v.current!, now = Date.now();
+    if (level !== null || auto >= sources.length - 1 || el.seeking || el.currentTime < 1) return;
+    stalls.current = [...stalls.current.filter((t) => now - t < 30000), now];
+    if (stalls.current.length >= 2) { stalls.current = []; swap(() => setAuto(auto + 1)); }
+  };
   const wake = useCallback(() => {
     setIdle(false);
     clearTimeout(timer.current);
@@ -86,10 +107,28 @@ export function Player({ src, poster, title, sub, slug, episode, start, next, ba
     return () => { save(); clearTimeout(timer.current); el.removeEventListener("loadedmetadata", ready); document.removeEventListener("fullscreenchange", fs); window.removeEventListener("pagehide", save); };
   }, [start, save, wake]);
   useEffect(() => {
+    // Yavaş bağlantıda düşük kaliteyle başlanır.
+    const speed = (navigator as unknown as { connection?: { downlink?: number } }).connection?.downlink;
+    if (!speed || sources.length < 2) return;
+    const need = (h: number) => (h > 720 ? 6 : h > 480 ? 2.5 : 0), i = sources.findIndex((s) => speed >= need(s.height));
+    if (i > 0) swap(() => setAuto(i));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const track = v.current?.textTracks[0];
+    if (track) track.mode = subs ? "showing" : "hidden";
+  }, [subs, subtitle, current]);
+  useEffect(() => {
+    if (left === null || !next) return;
+    if (left === 0) { router.push(next); return; }
+    const t = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left, next, router]);
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       wake();
       const tag = (e.target as HTMLElement).tagName;
-      if (e.ctrlKey || e.metaKey || e.altKey || tag === "INPUT") return;
+      if (e.ctrlKey || e.metaKey || e.altKey || tag === "INPUT" || tag === "SELECT") return;
       const el = v.current!;
       if ((e.key === " " && tag !== "BUTTON" && tag !== "A") || e.key === "k") { e.preventDefault(); toggle(); }
       else if (e.key === "ArrowLeft") seek(el.currentTime - 10);
@@ -104,20 +143,23 @@ export function Player({ src, poster, title, sub, slug, episode, start, next, ba
   const silent = muted || vol === 0;
   return (
     <div ref={box} className={`player ${idle && playing ? "idle" : ""}`} onPointerMove={wake} onPointerDown={wake}>
-      <video ref={v} src={src} poster={poster ?? undefined} playsInline preload="auto" onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType !== "touch") toggle(); }}
-        onPlay={(e) => { last.current = e.currentTarget.currentTime; begin(); setPlaying(true); setEnded(false); }} onPause={() => { setPlaying(false); save(); }}
+      <video ref={v} src={current} poster={poster ?? undefined} playsInline preload="auto" onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType !== "touch") toggle(); }}
+        onPlay={(e) => { last.current = e.currentTarget.currentTime; begin(); setPlaying(true); setEnded(false); setLeft(null); }} onWaiting={stalled}
+        onLoadedMetadata={(e) => { const k = keep.current, el = e.currentTarget; setDur(el.duration); if (!k) return; keep.current = null; el.currentTime = k.time; last.current = k.time; if (k.play) el.play().catch(() => {}); }} onPause={() => { if (keep.current) return; setPlaying(false); save(); }}
         onTimeUpdate={(e) => { const now = e.currentTarget.currentTime, step = now - last.current; last.current = now; if (step > 0 && step < 1.5) played.current += step; setTime(now); if (Date.now() - sent.current > 10000) save(); }}
         onVolumeChange={(e) => { setVol(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
-        onEnded={() => { setEnded(true); save(); }} onError={() => setFailed(true)} />
+        onEnded={() => { setEnded(true); save(); if (next) setLeft(8); }} onError={() => setFailed(true)}>
+        {subtitle && <track kind="subtitles" src={subtitle} srcLang="tr" label={m.subs} default />}
+      </video>
       <div className="p-top">
-        <button type="button" className="round" aria-label={m.back} onClick={() => router.push(back)}><Icon name="left" size={24} /></button>
+        <button type="button" className="round" aria-label={m.back} onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); router.push(back); }}><Icon name="left" size={24} /></button>
         <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
         {demo && <span className="p-demo">{m.demo}</span>}
       </div>
       {failed ? (
         <div className="p-center" role="alert"><p>{m.error}</p><button type="button" className="btn solid" onClick={() => { setFailed(false); v.current!.load(); v.current!.play().catch(() => {}); }}>{m.retry}</button></div>
       ) : ended ? (
-        <div className="p-center">{next && <Link className="btn solid" href={next}><Icon name="next" />{m.next}</Link>}<button type="button" className="btn ghost" onClick={() => { seek(0); toggle(); }}>{m.replay}</button></div>
+        <div className="p-center">{left !== null && <p role="status" aria-live="off">{m.nextIn(left)}</p>}{next && <Link className="btn solid" href={next}><Icon name="next" />{m.next}</Link>}<button type="button" className="btn ghost" onClick={() => { seek(0); toggle(); }}>{m.replay}</button>{left !== null && <button type="button" className="btn text" onClick={() => setLeft(null)}>{m.stay}</button>}</div>
       ) : !playing && <button type="button" className="p-big" aria-label={m.play} onClick={toggle}><Icon name="play" size={40} /></button>}
       <div className="p-bar">
         <input type="range" className="range" min={0} max={dur || 1} step="any" value={time} aria-label={m.seek} aria-valuetext={`${clock(time)} / ${clock(dur)}`} style={{ "--p": `${dur ? (time / dur) * 100 : 0}%` } as React.CSSProperties}
@@ -129,6 +171,9 @@ export function Player({ src, poster, title, sub, slug, episode, start, next, ba
           <button type="button" className="round" aria-label={silent ? m.unmute : m.mute} onClick={() => { const el = v.current!; if (silent) { el.muted = false; if (!el.volume) el.volume = 0.6; } else el.muted = true; }}><Icon name={silent ? "mute" : "vol"} size={24} /></button>
           <input type="range" className="range p-vol" min={0} max={1} step={0.05} value={silent ? 0 : vol} aria-label={m.volume} style={{ "--p": `${(silent ? 0 : vol) * 100}%` } as React.CSSProperties} onChange={(e) => { v.current!.volume = Number(e.target.value); v.current!.muted = false; }} />
           <span className="p-time">{clock(time)} / {clock(dur)}</span>
+          {subtitle && <button type="button" className="round" aria-pressed={subs} aria-label={subs ? m.subsOff : m.subsOn} title={subs ? m.subsOff : m.subsOn} onClick={() => setSubs(!subs)}><Icon name="cc" size={24} /></button>}
+          {sources.length > 1 && <select className="p-quality" aria-label={m.quality} title={m.quality} value={level ?? "auto"} onChange={(e) => { const x = e.target.value; swap(() => setLevel(x === "auto" ? null : Number(x))); if (sources[x === "auto" ? auto : Number(x)].src === current) keep.current = null; }}>
+            <option value="auto">{m.auto}</option>{sources.map((s, i) => <option key={s.height} value={i}>{s.height}p</option>)}</select>}
           {next && <Link className="round" href={next} aria-label={m.next} title={m.next}><Icon name="next" size={24} /></Link>}
           <button type="button" className="round" aria-label={full ? m.exitFull : m.full} onClick={fullscreen}><Icon name={full ? "exit" : "full"} size={24} /></button>
         </div>

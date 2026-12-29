@@ -37,11 +37,15 @@ export async function endSession() {
   if (t) run("DELETE FROM sessions WHERE token_hash=?", sha(t));
   jar.delete(COOKIE);
 }
+/** Şifre değişince diğer cihazlardaki oturumlar kapanır. */
+export async function endOtherSessions(uid: number) {
+  run("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", uid, sha((await cookies()).get(COOKIE)?.value ?? ""));
+}
 export const currentUser = cache(async (): Promise<User | null> => {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
   return get<User>(
-    `SELECT u.id,u.name,u.email,u.plan,c.id creator_id,c.handle creator_handle,EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='admin') admin FROM sessions s
+    `SELECT u.id,u.name,u.email,u.plan,c.id creator_id,c.handle creator_handle,EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='admin') admin,u.email_verified_at IS NOT NULL verified,u.mail_news FROM sessions s
      JOIN users u ON u.id=s.user_id LEFT JOIN creators c ON c.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?`, sha(t), Date.now()) ?? null;
 });
 

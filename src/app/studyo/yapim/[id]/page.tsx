@@ -6,6 +6,7 @@ import { Episodes } from "@/components/Episodes";
 import { TitleForm } from "@/components/TitleForm";
 import { getMessages } from "@/i18n/server";
 import { currentUser } from "@/lib/auth";
+import { setting } from "@/lib/settings";
 import { episodesOf, ownTitle } from "@/lib/queries";
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getMessages()).studio.edit });
@@ -18,8 +19,9 @@ export default async function EditTitle({ params, searchParams }: { params: Prom
     <div className="wrap page mid">
       <h1>{t.title}</h1>
       <p className="links"><Link className="link" href="/studyo">{m.studio.title}</Link><Link className="link" href={`/icerik/${t.slug}`}>{m.studio.view}</Link><Link className="link" href={`/studyo/yapim/${t.id}/istatistik`}>{m.studio.stats}</Link></p>
+      {t.review === "blocked" ? <p className="notice">{m.title.blockedNote(t.review_note)}</p> : setting("moderation") === "on" && !user.admin && <p className="dim">{t.review === "pending" && t.status === "published" ? m.title.pendingNote : m.studio.moderation}</p>}
       {q.kaydedildi && <p className="ok" role="status">{m.studio.form.saved}</p>}
-      {t.kind !== "film" && <Episodes id={t.id} eps={episodesOf(t.id)} minutes={t.duration_min} />}
+      {t.kind !== "film" && <Episodes id={t.id} eps={episodesOf(t.id, true)} minutes={t.duration_min} />}
       <TitleForm t={t} today={new Date().toLocaleDateString("sv")} />
     </div>
   );

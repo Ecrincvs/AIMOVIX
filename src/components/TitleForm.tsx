@@ -37,6 +37,7 @@ export function TitleForm({ t, today }: { t?: Title; today: string }) {
         <Upload name="backdrop" media="image" label={m.backdrop} hint={m.backdropHint} initial={t?.backdrop ?? ""} ratio="16/9" onBusy={onBusy} />
         <Upload name="trailer" media="video" label={m.trailer} hint={m.videoHint} initial={t?.trailer ?? ""} onBusy={onBusy} />
         {film && <Upload name="video" media="video" label={m.video} hint={m.videoHint} initial={t?.video ?? ""} onBusy={onBusy} />}
+        {film && <Upload name="subtitle" media="text" label={m.subtitle} hint={m.subtitleHint} initial={t?.subtitle ?? ""} onBusy={onBusy} />}
       </fieldset>
       <fieldset><legend>{m.release}</legend>
         <label className="field short"><span>{m.publishAt}</span><input name="publish_at" type="date" defaultValue={t?.publish_at ?? today} required /><small>{m.publishHint}</small></label>

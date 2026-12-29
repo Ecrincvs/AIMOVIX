@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReportForm } from "@/components/AccountForms";
 import { fmtDate, Poster } from "@/components/Cards";
 import { Icon } from "@/components/Icon";
 import { Row } from "@/components/Row";
@@ -12,7 +13,7 @@ import { FollowButton, LikeButton, ListButton } from "@/components/Toggles";
 import { getMessages } from "@/i18n/server";
 import { focus } from "@/lib/focus";
 import { currentUser } from "@/lib/auth";
-import { episodesOf, inList, isFollowing, isLiked, listIds, listTitles, progressOf, titleBySlug } from "@/lib/queries";
+import { episodesOf, inList, isFollowing, isLiked, listIds, listTitles, manages, progressOf, titleBySlug } from "@/lib/queries";
 
 type P = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -23,11 +24,11 @@ export default async function TitlePage({ params }: P) {
   const [{ slug }, m, user] = await Promise.all([params, getMessages(), currentUser()]);
   const t = titleBySlug(slug, user);
   if (!t) notFound();
-  const eps = t.kind === "film" ? [] : episodesOf(t.id);
+  const eps = t.kind === "film" ? [] : episodesOf(t.id, manages(user, t));
   const seasons = [...new Set(eps.map((e) => e.season))];
   const pr = user ? progressOf(user.id, t.id) : undefined;
   const resume = pr && pr.position / pr.duration < 0.95;
-  const live = t.status === "published" && t.publish_at <= new Date().toLocaleDateString("sv");
+  const live = t.status === "published" && t.publish_at <= new Date().toLocaleDateString("sv") && t.review === "ok";
   const pool = listTitles({ limit: 60 }).filter((x) => x.id !== t.id);
   const similar = [...pool.filter((x) => x.genre === t.genre), ...pool.filter((x) => x.genre !== t.genre && (x.kind === t.kind || x.creator_id === t.creator_id))].slice(0, 8);
   const saved = listIds(user?.id);
@@ -41,7 +42,7 @@ export default async function TitlePage({ params }: P) {
       <section className="detail">
         {bg && <div className="detail-art" aria-hidden="true"><Image src={bg} alt="" fill sizes="100vw" style={focus(t)} preload /></div>}
         <div className="wrap detail-in">
-          {!live && <p className="notice">{t.status === "draft" ? m.title.draftNote : m.title.scheduledNote(await fmtDate(t.publish_at, true))}</p>}
+          {!live && <p className="notice">{t.review === "blocked" ? m.title.blockedNote(t.review_note) : t.status === "draft" ? m.title.draftNote : t.review === "pending" ? m.title.pendingNote : m.title.scheduledNote(await fmtDate(t.publish_at, true))}</p>}
           <h1 className={`lettering l-${t.lettering}`}>{t.title}</h1>
           <ul className="facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>
           <p className="synopsis">{t.synopsis || t.tagline}</p>
@@ -66,7 +67,7 @@ export default async function TitlePage({ params }: P) {
                   {eps.filter((e) => e.season === s).map((e) => (
                     <li key={e.id}><Link href={`/izle/${t.slug}?bolum=${e.id}`}>
                       <span className="ep-no">{e.number}</span>
-                      <span className="ep-name"><strong>{e.title}</strong><span>{m.title.minutes(e.duration_min)}</span></span>
+                      <span className="ep-name"><strong>{e.title}</strong><span>{m.title.minutes(e.duration_min)}{e.review !== "ok" && `, ${m.title.inReview}`}</span></span>
                       {setting("access") === "plans" && e.season === 1 && e.number === 1 && <span className="tag">{m.title.free}</span>}
                       <Icon name="play" />
                     </Link></li>
@@ -84,6 +85,7 @@ export default async function TitlePage({ params }: P) {
             {t.country && <div><dt>{m.title.country}</dt><dd>{t.country}</dd></div>}
             <div><dt>{m.title.released}</dt><dd>{await fmtDate(t.publish_at, true)}</dd></div>
           </dl>
+          {live && user?.creator_id !== t.creator_id && <ReportForm slug={t.slug} />}
         </aside>
       </div>
       {similar.length > 0 && <div className="rows flat"><Row title={m.title.similar}>{similar.map((x) => <Poster key={x.id} t={x} saved={saved.has(x.id)} />)}</Row></div>}

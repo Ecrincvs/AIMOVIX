@@ -22,8 +22,11 @@ export function AuthForm({ mode, next }: { mode: "login" | "register"; next: str
         <div className="pw"><input id="sifre" name="password" type={show ? "text" : "password"} autoComplete={reg ? "new-password" : "current-password"} required minLength={reg ? 8 : undefined} maxLength={200} aria-describedby={reg ? "ipucu" : undefined} />
           <button type="button" aria-pressed={show} onClick={() => setShow(!show)}>{show ? m.hide : m.show}</button></div>
         {reg && <small id="ipucu">{m.passwordHint}</small>}</div>
+      {reg && <label className="check"><input type="checkbox" name="terms" required /><span>{m.terms[0]}<Link className="link" href="/yasal/kullanim-sartlari" target="_blank">{m.terms[1]}</Link>{m.terms[2]}</span></label>}
+      {reg && <small>{m.kvkk[0]}<Link className="link" href="/yasal/kvkk" target="_blank">{m.kvkk[1]}</Link>{m.kvkk[2]}</small>}
       {state.error && <p className="err" role="alert">{all.errors[state.error]}</p>}
       <button className="btn blue wide" disabled={busy}>{busy ? m.wait : reg ? m.submitRegister : m.submitLogin}</button>
+      {!reg && <Link className="link" href="/sifremi-unuttum">{m.forgot}</Link>}
       <p className="dim">{reg ? m.hasAccount : m.noAccount} <Link className="link" href={(reg ? "/giris" : "/kayit") + q}>{reg ? m.login : m.register}</Link></p>
     </form>
   );

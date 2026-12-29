@@ -80,6 +80,27 @@ CREATE TABLE fraud_flags(id INTEGER PRIMARY KEY, rule TEXT NOT NULL, day TEXT NO
   evidence REAL NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','valid','invalid')), created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(rule,day,subject,title_id));
 CREATE TABLE flag_sessions(flag_id INTEGER NOT NULL REFERENCES fraud_flags(id) ON DELETE CASCADE, session_id TEXT NOT NULL REFERENCES watch_sessions(id) ON DELETE CASCADE, PRIMARY KEY(flag_id,session_id));
+`, `
+ALTER TABLE users ADD COLUMN email_verified_at TEXT;
+ALTER TABLE users ADD COLUMN mail_news INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN unsub TEXT;
+ALTER TABLE users ADD COLUMN terms_at TEXT;
+ALTER TABLE titles ADD COLUMN subtitle TEXT;
+ALTER TABLE titles ADD COLUMN review TEXT NOT NULL DEFAULT 'ok' CHECK(review IN ('ok','pending','blocked'));
+ALTER TABLE titles ADD COLUMN review_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE episodes ADD COLUMN subtitle TEXT;
+ALTER TABLE episodes ADD COLUMN review TEXT NOT NULL DEFAULT 'ok' CHECK(review IN ('ok','pending','blocked'));
+ALTER TABLE uploads ADD COLUMN height INTEGER;
+-- bu sürümden önce yüklenen dosyalar kendiliğinden temizlenmez
+ALTER TABLE uploads ADD COLUMN keep INTEGER NOT NULL DEFAULT 0;
+UPDATE uploads SET keep=1;
+CREATE TABLE renditions(source TEXT NOT NULL REFERENCES uploads(file) ON DELETE CASCADE, height INTEGER NOT NULL, file TEXT NOT NULL UNIQUE, size INTEGER NOT NULL, PRIMARY KEY(source,height));
+CREATE TABLE tokens(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK(kind IN ('reset','verify')), created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE reports(id INTEGER PRIMARY KEY, title_id INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE, viewer TEXT NOT NULL, reason TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')), created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX reports_open ON reports(status,title_id);
+CREATE TABLE seen(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, PRIMARY KEY(user_id,key));
+CREATE TABLE mailed(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, PRIMARY KEY(user_id,key));
 `];
 
 const store = globalThis as unknown as { __aimovixDb?: DatabaseSync };

@@ -7,7 +7,7 @@ import { Row } from "@/components/Row";
 import { getMessages } from "@/i18n/server";
 import { focus } from "@/lib/focus";
 import { currentUser } from "@/lib/auth";
-import { featuredTitles, freshFromFollowed, history, isFollowing, listCreators, listIds, listTitles } from "@/lib/queries";
+import { mostWatched, featuredTitles, freshFromFollowed, history, isFollowing, listCreators, listIds, listTitles } from "@/lib/queries";
 
 export default async function Home() {
   const [m, user] = await Promise.all([getMessages(), currentUser()]);
@@ -15,10 +15,11 @@ export default async function Home() {
   const resume = user ? history(user.id, 12).filter((h) => h.position / h.duration < 0.95) : [];
   const fresh = user ? freshFromFollowed(user.id) : [];
   const newest = await Promise.all(listTitles({ sort: "yeni", limit: 8 }).map(async (t) => ({ t, note: `${m.kind[t.kind]}, ${await fmtDate(t.publish_at)}` })));
+  const top = mostWatched(10), slides = featuredTitles();
   const minis = listTitles({ kind: "mini", limit: 6 });
   return (
     <>
-      <Hero slides={featuredTitles().map(({ id, slug, title, tagline, backdrop, cover, lettering, focus_wide, focus_tight }) => ({ id, slug, title, tagline, backdrop, cover, lettering, focus_wide, focus_tight, saved: saved.has(id) }))} />
+      {slides.length > 0 && <Hero slides={slides.map(({ id, slug, title, tagline, backdrop, cover, lettering, focus_wide, focus_tight }) => ({ id, slug, title, tagline, backdrop, cover, lettering, focus_wide, focus_tight, saved: saved.has(id) }))} />}
       <div className="rows">
         {resume.length > 0 && (
           <Row title={m.home.resume} href="/profil?sekme=gecmis">
@@ -35,10 +36,10 @@ export default async function Home() {
             <MiniStage items={minis} />
           </section>
         )}
-        <section className="row wrap" aria-labelledby="cok">
+        {top.length > 2 && <section className="row wrap" aria-labelledby="cok">
           <div className="row-head"><h2 id="cok">{m.home.most}</h2></div>
           <ol className="rank">
-            {listTitles({ sort: "populer", limit: 10 }).map((t, i) => (
+            {top.map((t, i) => (
               <li key={t.id}><Link href={`/icerik/${t.slug}`}>
                 <b>{i + 1}</b>
                 <span className="rank-art">{(t.backdrop ?? t.cover) && <Image src={(t.backdrop ?? t.cover)!} alt="" fill sizes="140px" style={focus(t)} />}</span>
@@ -46,7 +47,7 @@ export default async function Home() {
               </Link></li>
             ))}
           </ol>
-        </section>
+        </section>}
         <section className="row wrap" aria-labelledby="uretici">
           <div className="row-head"><h2 id="uretici">{m.home.creators}</h2><Link href="/ureticiler" className="more" aria-label={m.row.all(m.home.creators)}>{m.row.seeAll}</Link></div>
           <ul className="creators">{listCreators(3).map((c) => <CreatorCard key={c.id} c={c} works={listTitles({ creator: c.id, limit: 3 })} following={isFollowing(user?.id, c.id)} />)}</ul>

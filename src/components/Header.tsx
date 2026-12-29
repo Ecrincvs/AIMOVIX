@@ -7,7 +7,7 @@ import { logout } from "@/lib/actions";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 
-export function Header({ user, showPlans }: { user: { name: string; admin: boolean } | null; showPlans: boolean }) {
+export function Header({ user, showPlans }: { user: { name: string; admin: boolean; unread: number } | null; showPlans: boolean }) {
   const m = useMessages().nav;
   const path = usePathname();
   const router = useRouter();
@@ -60,6 +60,7 @@ export function Header({ user, showPlans }: { user: { name: string; admin: boole
           <input name="q" type="search" placeholder={m.searchPlaceholder} aria-label={m.searchPlaceholder} autoComplete="off" />
         </form>
         <Link href="/ara" className="round only-small" aria-label={m.search}><Icon name="search" /></Link>
+        {user && <Link href="/bildirimler" className="round bell" aria-label={user.unread ? m.noticesNew(user.unread) : m.notices}><Icon name="bell" />{user.unread > 0 && <b aria-hidden="true">{user.unread > 9 ? "9+" : user.unread}</b>}</Link>}
         {user ? (
           <div className="account" ref={accBox}>
             <button type="button" className="avatar" aria-expanded={account} aria-label={m.account} onClick={() => setAccount(!account)}>{user.name[0].toLocaleUpperCase("tr")}</button>

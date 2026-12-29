@@ -12,6 +12,7 @@ const P = {
   mute: <><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" /><path d="m16 9.500 5 5M21 9.500l-5 5" /></>,
   full: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />, exit: <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />,
   share: <><path d="M12 15V4M8 7.500 12 3.500l4 4" /><path d="M6 11H5v9h14v-9h-1" /></>,
+  bell: <><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15z" /><path d="M10 20.500h4" /></>, cc: <><path d="M3.500 6h17v12h-17z" /><path d="M10.500 10.500a2 2 0 1 0 0 3M17 10.500a2 2 0 1 0 0 3" /></>,
   next: <><path d="M6 5v14l10-7z" fill="currentColor" stroke="none" /><path d="M18.500 5v14" /></>,
   user: <><circle cx="12" cy="8.500" r="3.800" /><path d="M4.500 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500" /></>,
 };

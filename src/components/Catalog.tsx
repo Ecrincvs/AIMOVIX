@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getMessages } from "@/i18n/server";
 import { currentUser } from "@/lib/auth";
-import { genresOf, listIds, listTitles, type Sort } from "@/lib/queries";
+import { countTitles, genresOf, listIds, listTitles, type Sort } from "@/lib/queries";
 import { kindPath, type Kind } from "@/lib/types";
+import { Pager, pageOf, PER_PAGE } from "./Pager";
 import { Poster } from "./Cards";
 
 const SORTS: Sort[] = ["yeni", "populer", "ad"];
@@ -13,10 +14,11 @@ export async function Catalog({ kind, search }: { kind: Kind; search: Search }) 
   const genres = genresOf(kind);
   const genre = genres.find((g) => g === q.tur);
   const sort = SORTS.find((s) => s === q.sirala) ?? "yeni";
-  const items = listTitles({ kind, genre, sort });
+  const total = countTitles({ kind, genre }), page = pageOf(q.sayfa, total);
+  const items = listTitles({ kind, genre, sort, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
   const saved = listIds(user?.id);
-  const url = (g: string | undefined, s: Sort) => {
-    const p = new URLSearchParams({ ...(g && { tur: g }), ...(s !== "yeni" && { sirala: s }) }).toString();
+  const url = (g: string | undefined, s: Sort, n = 1) => {
+    const p = new URLSearchParams({ ...(g && { tur: g }), ...(s !== "yeni" && { sirala: s }), ...(n > 1 && { sayfa: String(n) }) }).toString();
     return kindPath[kind] + (p ? `?${p}` : "");
   };
   return (
@@ -32,6 +34,7 @@ export async function Catalog({ kind, search }: { kind: Kind; search: Search }) 
         </nav>
       </div>
       {items.length ? <ul className="grid">{items.map((t) => <Poster key={t.id} t={t} saved={saved.has(t.id)} />)}</ul> : <p className="empty">{m.catalog.empty}</p>}
+      <Pager page={page} total={total} href={(n) => url(genre, sort, n)} />
     </div>
   );
 }

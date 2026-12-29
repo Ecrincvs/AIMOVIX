@@ -19,7 +19,7 @@ export default async function CreatorPage({ params }: P) {
   const [{ handle }, m, user] = await Promise.all([params, getMessages(), currentUser()]);
   const c = creatorByHandle(handle);
   if (!c) notFound();
-  const works = listTitles({ creator: c.id });
+  const works = listTitles({ creator: c.id, limit: 500 });
   const saved = listIds(user?.id);
   const bg = works.find((w) => w.backdrop);
   return (

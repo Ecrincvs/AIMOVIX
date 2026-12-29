@@ -6,6 +6,7 @@ import { SourceTracker } from "@/components/Share";
 import { LocaleProvider } from "@/i18n/client";
 import { getLocale, getMessages } from "@/i18n/server";
 import { currentUser } from "@/lib/auth";
+import { notices } from "@/lib/queries";
 import { setting } from "@/lib/settings";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -30,7 +31,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
       <body>
         <a href="#icerik" className="skip">{m.skip}</a>
         <LocaleProvider locale={locale}>
-          <Header user={user && { name: user.name, admin: !!user.admin }} showPlans={setting("access") === "plans"} />
+          <Header user={user && { name: user.name, admin: !!user.admin, unread: notices(user.id).filter((n) => n.unread).length }} showPlans={setting("access") === "plans"} />
           <main id="icerik" tabIndex={-1}>{children}</main>
           <Footer />
           <SourceTracker />

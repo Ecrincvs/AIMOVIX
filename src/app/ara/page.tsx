@@ -5,21 +5,23 @@ import type { Search } from "@/components/Catalog";
 import { SearchField } from "@/components/SearchField";
 import { getMessages } from "@/i18n/server";
 import { currentUser } from "@/lib/auth";
-import { genresOf, isFollowing, listIds, listTitles, searchCreators } from "@/lib/queries";
+import { genresOf, isFollowing, listIds, listTitles, searchCreators, similarTitles } from "@/lib/queries";
 
 export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getMessages()).search.title });
 export default async function SearchPage({ searchParams }: { searchParams: Search }) {
   const [m, user, sp] = await Promise.all([getMessages(), currentUser(), searchParams]);
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
-  const titles = q ? listTitles({ q, sort: "populer" }) : [];
+  const exact = q ? listTitles({ q, sort: "populer", limit: 200 }) : [];
   const creators = q ? searchCreators(q) : [];
+  const close = q && !exact.length && !creators.length ? similarTitles(q) : [];
+  const titles = exact.length ? exact : close;
   const saved = listIds(user?.id);
   const none = q && !titles.length && !creators.length;
   return (
     <div className="wrap page">
       <h1 className="sr">{m.search.title}</h1>
       <SearchField initial={q} />
-      <div aria-live="polite">{none ? <p className="empty"><strong>{m.search.none(q)}</strong> {m.search.noneTip}</p> : !q && <p className="empty">{m.search.hint}</p>}</div>
+      <div aria-live="polite">{none ? <p className="empty"><strong>{m.search.none(q)}</strong> {m.search.noneTip}</p> : close.length ? <p className="empty"><strong>{m.search.none(q)}</strong> {m.search.close}</p> : !q && <p className="empty">{m.search.hint}</p>}</div>
       {titles.length > 0 && <section><h2>{m.search.titles}</h2><ul className="grid">{titles.map((t) => <Poster key={t.id} t={t} saved={saved.has(t.id)} />)}</ul></section>}
       {creators.length > 0 && <section><h2>{m.search.creators}</h2><ul className="creators">{creators.map((c) => <CreatorCard key={c.id} c={c} works={listTitles({ creator: c.id, limit: 3 })} following={isFollowing(user?.id, c.id)} />)}</ul></section>}
       {(!q || none) && <section><h2>{m.search.browse}</h2><nav className="chips big" aria-label={m.search.browse}>{genresOf().map((g) => <Link key={g} href={`/ara?q=${encodeURIComponent(g)}`}>{m.genres[g] ?? g}</Link>)}</nav></section>}

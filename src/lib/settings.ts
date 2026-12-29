@@ -5,6 +5,13 @@ import { get, run } from "./db";
 export const SETTINGS = {
   access: { default: "free", options: ["free", "plans"] },
   program: { default: "closed", options: ["closed", "invite"] },
+  moderation: { default: "on", options: ["on", "off"] },
+  legal: { default: "draft", options: ["draft", "ready"] },
+  company_name: { default: "", text: 120 },
+  company_address: { default: "", text: 200 },
+  contact_email: { default: "", text: 120 },
+  upload_quota_gb: { default: "20", min: 1, max: 10000 },
+  upload_daily: { default: "50", min: 1, max: 5000 },
   view_seconds: { default: "10", min: 1, max: 600 },
   rewatch_limit: { default: "3", min: 1, max: 50 },
   flag_hours: { default: "16", min: 1, max: 24 },
@@ -21,6 +28,7 @@ export function validSetting(k: string, v: string): k is SettingKey {
   if (!Object.hasOwn(SETTINGS, k)) return false;
   const s = SETTINGS[k as SettingKey];
   if ("options" in s) return (s.options as readonly string[]).includes(v);
+  if ("text" in s) return v.length <= s.text && (k !== "contact_email" || v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
   const n = Number(v);
   return v !== "" && Number.isInteger(n) && n >= s.min && n <= s.max;
 }

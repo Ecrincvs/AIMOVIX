@@ -3,11 +3,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ErrorCode } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 
-const MAX = { image: 10 * 1024 ** 2, video: 2 * 1024 ** 3 };
-const ACCEPT = { image: "image/jpeg,image/png,image/webp", video: "video/mp4,video/webm" };
+const MAX = { text: 2 * 1024 ** 2, image: 10 * 1024 ** 2, video: 2 * 1024 ** 3 };
+const ACCEPT = { text: ".srt,.vtt", image: "image/jpeg,image/png,image/webp", video: "video/mp4,video/webm" };
 
 /** Dosyayı seçilir seçilmez yükler; formla yalnızca dosyanın adresi gönderilir. */
-export function Upload({ name, media, label, hint, initial = "", ratio, onBusy }: { name: string; media: "image" | "video"; label: string; hint: string; initial?: string; ratio?: string; onBusy: (d: number) => void }) {
+export function Upload({ name, media, label, hint, initial = "", ratio, onBusy }: { name: string; media: "image" | "video" | "text"; label: string; hint: string; initial?: string; ratio?: string; onBusy: (d: number) => void }) {
   const all = useMessages();
   const m = all.studio.form;
   const id = useId();
@@ -20,11 +20,11 @@ export function Upload({ name, media, label, hint, initial = "", ratio, onBusy }
 
   const send = (f: File) => {
     setErr(null);
-    if (!ACCEPT[media].split(",").includes(f.type)) return setErr("fileType");
+    if (media === "text" ? !/\.(srt|vtt)$/i.test(f.name) : !ACCEPT[media].split(",").includes(f.type)) return setErr("fileType");
     if (f.size > MAX[media]) return setErr("fileSize");
     const x = (xhr.current = new XMLHttpRequest());
     x.open("POST", `/api/yukle?tur=${media}`);
-    x.setRequestHeader("Content-Type", f.type);
+    x.setRequestHeader("Content-Type", media === "text" ? "text/vtt" : f.type);
     x.upload.onprogress = (e) => setPct(Math.floor((e.loaded / e.total) * 100));
     x.onload = () => {
       let r: { url?: string; error?: string } = {};

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CreatorCard, Poster } from "@/components/Cards";
 import type { Search } from "@/components/Catalog";
+import { DeleteForm, NewsToggle, PasswordForm, VerifyNote } from "@/components/AccountForms";
 import { AccountForm, HistoryRemove } from "@/components/SimpleForms";
 import { getMessages } from "@/i18n/server";
 import { focus } from "@/lib/focus";
+import { mailOn } from "@/lib/mail";
 import { setting } from "@/lib/settings";
 import { currentUser } from "@/lib/auth";
 import { followedCreators, history, listIds, listTitles, savedTitles } from "@/lib/queries";
@@ -41,7 +43,7 @@ export default async function Profile({ searchParams }: { searchParams: Search }
             <HistoryRemove id={h.id} name={h.title} />
           </li>))}</ul><HistoryRemove id={null} /></> : empty(m.emptyHistory))}
       {tab === "takip" && (follows.length ? <ul className="creators">{follows.map((c) => <CreatorCard key={c.id} c={c} works={listTitles({ creator: c.id, limit: 3 })} following />)}</ul> : empty(m.emptyFollows, "/ureticiler", m.browseCreators))}
-      {tab === "hesap" && <div className="split"><AccountForm name={user.name} email={user.email} />{setting("access") === "plans" && <div><h2>{m.plan}</h2><p className="lead">{all.plans[user.plan]}</p><Link href="/abonelik" className="btn ghost">{m.changePlan}</Link></div>}</div>}
+      {tab === "hesap" && <div className="split"><div className="stack"><AccountForm name={user.name} email={user.email} />{mailOn() && !user.verified && <VerifyNote />}{mailOn() && !!user.verified && <NewsToggle on={!!user.mail_news} />}<DeleteForm /></div><PasswordForm />{setting("access") === "plans" && <div><h2>{m.plan}</h2><p className="lead">{all.plans[user.plan]}</p><Link href="/abonelik" className="btn ghost">{m.changePlan}</Link></div>}</div>}
     </div>
   );
 }

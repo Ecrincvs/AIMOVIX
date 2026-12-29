@@ -18,6 +18,7 @@ npm run build && npm start
 |---|---|
 | `AIMOVIX_DATA_DIR` | Veri klasörünün yeri |
 | `AIMOVIX_URL` | Yayındaki adres, örn. `https://ornek.com`. Boşken site arama motorlarına kapalıdır |
+| `AIMOVIX_SMTP_URL`, `AIMOVIX_MAIL_FROM` | E-posta sunucusu ve gönderen, örn. `smtps://kullanici:sifre@sunucu` ve `AIMOVIX <bilgi@ornek.com>`. Boşken doğrulama istenmez, şifre bağlantısı gönderilemez |
 | `AIMOVIX_TRUST_PROXY=1` | Site güvenilir bir vekil sunucunun arkasındaysa ziyaretçi adresini ondan okur (şüpheli izlenme denetimi) |
 | `AIMOVIX_HTTP=1` | `npm start` ile HTTPS olmadan oturum açabilmek için (yalnızca yerel deneme) |
 
@@ -35,8 +36,14 @@ npm run build && npm start
 
 ## Yönetim
 
-Siteden hesap açın, sonra `npm run yonetici -- eposta@ornek.com` çalıştırın. Panel: `/yonetim`. Veritabanı sürümü yükselirken `data/yedekler` içine otomatik yedek alınır.
+Siteden hesap açın, sonra `npm run yonetici -- eposta@ornek.com` çalıştırın. Panel: `/yonetim`. E-posta kurulana kadar şifre bağlantısı: `npm run sifre -- eposta@ornek.com`. Veritabanı sürümü yükselirken `data/yedekler` içine otomatik yedek alınır.
 
 ## Yayına almadan önce
 
-Ödeme ve üreticiye para aktarma, e-posta doğrulama ve şifre sıfırlama, içerik denetimi, video dönüştürme/CDN ve plan başına ekran sınırı henüz yoktur.
+Ödeme ve üreticiye para aktarma, CDN ve plan başına ekran sınırı henüz yoktur.
+
+## Arka plan işleri
+
+`src/lib/housekeeping.ts`: günlük veritabanı yedeği (`data/yedekler`, 7 gün; videolar dahil değil), kullanılmayan yeni yüklemelerin silinmesi, 720p ve 480p kopyalar (sunucuda `ffmpeg` gerekir) ve yeni yapım e-postaları.
+
+Yasal metin taslakları `src/i18n/yasal.tr.ts` içindedir; yayından önce avukat kontrolü gerekir.
