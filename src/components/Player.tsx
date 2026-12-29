@@ -1,0 +1,138 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useMessages } from "@/i18n/client";
+import { visitSource } from "@/lib/source";
+import { Icon } from "./Icon";
+
+const JSON_TYPE = { "Content-Type": "application/json" };
+
+type Props = { src: string; poster: string | null; title: string; sub: string; slug: string; episode: number | null; start: number; next: string | null; back: string; track: boolean; demo: boolean };
+const clock = (s: number) => {
+  const t = Math.max(0, Math.floor(s || 0)), h = Math.floor(t / 3600), p = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : `${Math.floor(t / 60)}:${p(t % 60)}`;
+};
+
+export function Player({ src, poster, title, sub, slug, episode, start, next, back, track, demo }: Props) {
+  const m = useMessages().watch;
+  const router = useRouter();
+  const v = useRef<HTMLVideoElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [dur, setDur] = useState(0);
+  const [vol, setVol] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [full, setFull] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sent = useRef(0);
+  const played = useRef(0);
+  const last = useRef(0);
+  const session = useRef<Promise<string | null> | null>(null);
+
+  const save = useCallback(() => {
+    const el = v.current;
+    if (!track || !el || !(el.duration > 0) || el.currentTime < 3) return;
+    sent.current = Date.now();
+    const amount = played.current, position = el.currentTime, duration = el.duration;
+    played.current = 0;
+    void session.current?.then(async (id) => {
+      if (!id) return;
+      const r = await fetch("/api/ilerleme", { method: "POST", keepalive: true, headers: JSON_TYPE, body: JSON.stringify({ session: id, position, duration, played: amount }) });
+      if (r.status === 410) session.current = null;
+    }).catch(() => { played.current += amount; });
+  }, [track]);
+  const begin = useCallback(() => {
+    if (!track || session.current) return;
+    sent.current = Date.now();
+    session.current = fetch("/api/izleme", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ slug, episode, source: visitSource() }) })
+      .then(async (r) => (r.ok ? (await r.json()).id as string : null)).catch(() => null);
+  }, [track, slug, episode]);
+  const toggle = useCallback(() => {
+    const el = v.current!;
+    if (el.paused) el.play().catch(() => {}); else el.pause();
+  }, []);
+  const seek = useCallback((t: number) => {
+    const el = v.current!;
+    if (!(el.duration > 0)) return;
+    el.currentTime = Math.min(Math.max(0, t), el.duration);
+    setTime(el.currentTime); setEnded(false);
+  }, []);
+  const fullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else if (box.current?.requestFullscreen) void box.current.requestFullscreen();
+    else (v.current as unknown as { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.();
+  }, []);
+  const wake = useCallback(() => {
+    setIdle(false);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setIdle(true), 2800);
+  }, []);
+
+  useEffect(() => {
+    const el = v.current!;
+    const ready = () => { setDur(el.duration); if (start > 0 && start < el.duration - 2) el.currentTime = start; };
+    if (el.readyState >= 1) ready(); else el.addEventListener("loadedmetadata", ready, { once: true });
+    if (el.error) setFailed(true);
+    el.play().catch(() => {});
+    const fs = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", fs);
+    window.addEventListener("pagehide", save);
+    wake();
+    return () => { save(); clearTimeout(timer.current); el.removeEventListener("loadedmetadata", ready); document.removeEventListener("fullscreenchange", fs); window.removeEventListener("pagehide", save); };
+  }, [start, save, wake]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      wake();
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.ctrlKey || e.metaKey || e.altKey || tag === "INPUT") return;
+      const el = v.current!;
+      if ((e.key === " " && tag !== "BUTTON" && tag !== "A") || e.key === "k") { e.preventDefault(); toggle(); }
+      else if (e.key === "ArrowLeft") seek(el.currentTime - 10);
+      else if (e.key === "ArrowRight") seek(el.currentTime + 10);
+      else if (e.key === "f") fullscreen();
+      else if (e.key === "m") el.muted = !el.muted;
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [toggle, seek, fullscreen, wake]);
+
+  const silent = muted || vol === 0;
+  return (
+    <div ref={box} className={`player ${idle && playing ? "idle" : ""}`} onPointerMove={wake} onPointerDown={wake}>
+      <video ref={v} src={src} poster={poster ?? undefined} playsInline preload="auto" onClick={(e) => { if ((e.nativeEvent as PointerEvent).pointerType !== "touch") toggle(); }}
+        onPlay={(e) => { last.current = e.currentTarget.currentTime; begin(); setPlaying(true); setEnded(false); }} onPause={() => { setPlaying(false); save(); }}
+        onTimeUpdate={(e) => { const now = e.currentTarget.currentTime, step = now - last.current; last.current = now; if (step > 0 && step < 1.5) played.current += step; setTime(now); if (Date.now() - sent.current > 10000) save(); }}
+        onVolumeChange={(e) => { setVol(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
+        onEnded={() => { setEnded(true); save(); }} onError={() => setFailed(true)} />
+      <div className="p-top">
+        <button type="button" className="round" aria-label={m.back} onClick={() => router.push(back)}><Icon name="left" size={24} /></button>
+        <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+        {demo && <span className="p-demo">{m.demo}</span>}
+      </div>
+      {failed ? (
+        <div className="p-center" role="alert"><p>{m.error}</p><button type="button" className="btn solid" onClick={() => { setFailed(false); v.current!.load(); v.current!.play().catch(() => {}); }}>{m.retry}</button></div>
+      ) : ended ? (
+        <div className="p-center">{next && <Link className="btn solid" href={next}><Icon name="next" />{m.next}</Link>}<button type="button" className="btn ghost" onClick={() => { seek(0); toggle(); }}>{m.replay}</button></div>
+      ) : !playing && <button type="button" className="p-big" aria-label={m.play} onClick={toggle}><Icon name="play" size={40} /></button>}
+      <div className="p-bar">
+        <input type="range" className="range" min={0} max={dur || 1} step="any" value={time} aria-label={m.seek} aria-valuetext={`${clock(time)} / ${clock(dur)}`} style={{ "--p": `${dur ? (time / dur) * 100 : 0}%` } as React.CSSProperties}
+          onChange={(e) => seek(Number(e.target.value))} />
+        <div className="p-ctl">
+          <button type="button" className="round" aria-label={playing ? m.pause : m.play} onClick={toggle}><Icon name={playing ? "pause" : "play"} size={24} /></button>
+          <button type="button" className="round" aria-label={m.rewind} title={m.rewind} onClick={() => seek(v.current!.currentTime - 10)}><Icon name="back10" size={24} /></button>
+          <button type="button" className="round" aria-label={m.forward} title={m.forward} onClick={() => seek(v.current!.currentTime + 10)}><Icon name="fwd10" size={24} /></button>
+          <button type="button" className="round" aria-label={silent ? m.unmute : m.mute} onClick={() => { const el = v.current!; if (silent) { el.muted = false; if (!el.volume) el.volume = 0.6; } else el.muted = true; }}><Icon name={silent ? "mute" : "vol"} size={24} /></button>
+          <input type="range" className="range p-vol" min={0} max={1} step={0.05} value={silent ? 0 : vol} aria-label={m.volume} style={{ "--p": `${(silent ? 0 : vol) * 100}%` } as React.CSSProperties} onChange={(e) => { v.current!.volume = Number(e.target.value); v.current!.muted = false; }} />
+          <span className="p-time">{clock(time)} / {clock(dur)}</span>
+          {next && <Link className="round" href={next} aria-label={m.next} title={m.next}><Icon name="next" size={24} /></Link>}
+          <button type="button" className="round" aria-label={full ? m.exitFull : m.full} onClick={fullscreen}><Icon name={full ? "exit" : "full"} size={24} /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
